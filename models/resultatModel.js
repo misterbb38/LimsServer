@@ -134,6 +134,8 @@ const resultatSchema = new mongoose.Schema({
       hpv16: String,
       hpv18et45: String,
       autresHpv: String,
+      // Indication de l'examen imprimee sur le compte rendu ("Dépistage"...)
+      indication: String,
     },
 
     // --------------- Sérologie de Widal et Félix ---------------
