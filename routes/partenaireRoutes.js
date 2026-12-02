@@ -15,7 +15,10 @@ const upload = multer({ dest: 'uploads/' });
 
 const router = express.Router();
 
-router.post('/import', upload.single('file'), protect, importPartenairesFromExcel);
+// Toutes les routes partenaires demandent une connexion.
+router.use(protect);
+
+router.post('/import', upload.single('file'), importPartenairesFromExcel);
 
 router.route('/')
     .post(createPartenaire)

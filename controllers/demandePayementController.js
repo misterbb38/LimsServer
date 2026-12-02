@@ -10,11 +10,13 @@ const generateReference = async () => {
         d.getFullYear().toString() +
         String(d.getMonth() + 1).padStart(2, '0') +
         String(d.getDate()).padStart(2, '0');
-    const startOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const count = await DemandePayement.countDocuments({
-        createdAt: { $gte: startOfDay },
-    });
-    return `DP-${stamp}-${String(count + 1).padStart(3, '0')}`;
+    // Suite du plus grand numero du jour (et non du nombre de demandes :
+    // apres une suppression, le compteur redonnait un numero deja pris).
+    const derniere = await DemandePayement.findOne({
+        reference: { $regex: `^DP-${stamp}-` },
+    }).sort({ reference: -1 }).select('reference');
+    const seq = derniere ? (parseInt(String(derniere.reference).split('-').pop(), 10) || 0) : 0;
+    return `DP-${stamp}-${String(seq + 1).padStart(3, '0')}`;
 };
 
 // GET /api/demande-payement/preview?partenaireId=...&dateDebut=...&dateFin=...

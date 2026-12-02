@@ -571,11 +571,12 @@ async function calculerParametres(doc) {
   if (exceptions.dfg) {
     const { creatinineMgL, age, sexe } = exceptions.dfg;
     if (creatinineMgL?.valeur && age?.valeur && sexe) {
-      // Conversion créatinine mg/L vers mg/dL : mg/L × 8.84 = mg/dL
-      const scrMgDl = creatinineMgL.valeur * 8.84;
-      const isFemale = sexe.toLowerCase() === 'f';
-      // Constantes corrigées
-      const kappa = isFemale ? 1.018 : 1.159;
+      // CKD-EPI 2009. Creatinine saisie en mg/L -> mg/dL : division par 10
+      // (x 8.84 donnait des µmol/L, d'ou des DFG proches de 0).
+      const scrMgDl = creatinineMgL.valeur / 10;
+      const isFemale = String(sexe).trim().toLowerCase().startsWith('f');
+      // kappa : 0.7 (femme) / 0.9 (homme)
+      const kappa = isFemale ? 0.7 : 0.9;
       const alpha = isFemale ? -0.329 : -0.411;
       
       const ratio = scrMgDl / kappa;
@@ -596,8 +597,12 @@ async function calculerParametres(doc) {
   if (exceptions.saturationTransferrine) {
     const { ferSerique, transferrine } = exceptions.saturationTransferrine;
     if (ferSerique?.valeur && transferrine?.valeur) {
-      const ctff = transferrine.valeur * 1.395; // CTFF = transferrine (g/L) * 1.395
-      const coefficient = (ferSerique.valeur / ctff) * 100;
+      // CTFF (µmol/L) = transferrine (g/L) x 25.
+      // Fer saisi en µg/dL -> µmol/L : x 0.179 (les deux n'etaient pas dans
+      // la meme unite, d'ou des saturations de plusieurs milliers de %).
+      const ctff = transferrine.valeur * 25;
+      const ferMicromol = ferSerique.valeur * 0.179;
+      const coefficient = (ferMicromol / ctff) * 100;
       
       exceptions.saturationTransferrine.ctff = {
         valeur: parseFloat(ctff.toFixed(2)),
@@ -637,8 +642,9 @@ if (exceptions.compteAddis) {
   if (exceptions.calciumCorrige) {
     const { calciumMesure, albumine } = exceptions.calciumCorrige;
     if (calciumMesure?.valeur && albumine?.valeur) {
-      // Formule corrigée : (Calcium mesuré(mg/L) × 0.025) - 0.025 × (40 - Albumine (g/L))
-      const calciumCorrigeVal = (calciumMesure.valeur * 0.025) - 0.025 * (40 - albumine.valeur);
+      // Calcium corrige (mmol/L) = Ca mesure (mg/L x 0.025) + 0.025 x (40 - albumine g/L)
+      // (le signe etait inverse : une hypoalbuminemie abaissait le calcium).
+      const calciumCorrigeVal = (calciumMesure.valeur * 0.025) + 0.025 * (40 - albumine.valeur);
       exceptions.calciumCorrige.calciumCorrige = {
         valeur: parseFloat(calciumCorrigeVal.toFixed(3)),
         unite: 'mmol/L'

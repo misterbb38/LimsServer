@@ -56,15 +56,21 @@ exports.updateFile = asyncHandler(async (req, res) => {
         return;
     }
 
-    // Remove the old file from Cloudinary if it exists
-    if (file.filename) {
-        await cloudinary.uploader.destroy(file.filename);
+    // Sans nouveau fichier, on ne touche a rien (l'ancien etait supprime
+    // de Cloudinary avant meme de verifier qu'un fichier etait envoye).
+    if (!req.file) {
+        res.status(400).json({ success: false, message: 'Aucun fichier envoyé' });
+        return;
     }
 
-    // Upload the new file to Cloudinary
+    // Envoi du nouveau fichier d'abord, suppression de l'ancien ensuite.
+    const ancienFichier = file.filename;
     const result = await cloudinary.uploader.upload(req.file.path, {
         folder: 'resultatExterne',
     });
+    if (ancienFichier) {
+        try { await cloudinary.uploader.destroy(ancienFichier); } catch (e) { console.error(e); }
+    }
 
     // Update file details
     file.filename = result.public_id;

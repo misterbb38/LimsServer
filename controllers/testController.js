@@ -23,7 +23,7 @@ const readExcelFile = require('read-excel-file/node');
 //     // Construction du filtre de recherche
 //     let query = {};
 //     if (search) {
-//         query.nom = { $regex: new RegExp(search, 'i') };  // Recherche insensible à la casse sur le champ 'nom'
+//         query.nom = { $regex: new RegExp(String(search).replace(/[.*+?^$(){}|[\]\\]/g, '\\$&'), 'i') };  // Recherche insensible à la casse sur le champ 'nom'
 //     }
 
 //     // Récupération des tests avec pagination et filtre de recherche
@@ -52,7 +52,7 @@ exports.getTests = asyncHandler(async (req, res) => {
     // Construction du filtre de recherche
     let query = {};
     if (search) {
-        query.nom = { $regex: new RegExp(search, 'i') };  // Recherche insensible à la casse sur le champ 'nom'
+        query.nom = { $regex: new RegExp(String(search).replace(/[.*+?^$(){}|[\]\\]/g, '\\$&'), 'i') };  // Recherche insensible à la casse sur le champ 'nom'
     }
 
     // Récupération des tests avec pagination, filtre de recherche et tri
@@ -85,7 +85,7 @@ exports.getTestsAnalyse = asyncHandler(async (req, res) => {
     // Construction du filtre de recherche
     let query = {};
     if (search) {
-        query.nom = { $regex: new RegExp(search, 'i') };  // Recherche insensible à la casse sur le champ 'nom'
+        query.nom = { $regex: new RegExp(String(search).replace(/[.*+?^$(){}|[\]\\]/g, '\\$&'), 'i') };  // Recherche insensible à la casse sur le champ 'nom'
     }
 
     // Récupération des tests avec pagination et filtre de recherche

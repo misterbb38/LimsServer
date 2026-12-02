@@ -6,6 +6,8 @@ const PartenaireSchema = new mongoose.Schema({
         required: true
     },
     telephone: String,
+    // Adresse d'envoi des resultats (partage par email).
+    email: { type: String, trim: true, lowercase: true },
     typePartenaire: {
         type: String,
         required: true,

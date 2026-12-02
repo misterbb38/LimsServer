@@ -15,21 +15,21 @@ const router = express.Router();
  * @desc    Génère et renvoie un PDF pour une analyse spécifique
  * @access  Private
  */
-router.get('/analyse/:analyseId',  generateAnalysePDF);
+router.get('/analyse/:analyseId', protect, generateAnalysePDF);
 
 /**
  * @route   GET /api/pdf/analyse/:analyseId/preview
  * @desc    Prévisualise le HTML avant génération PDF
  * @access  Private
  */
-router.get('/analyse/:analyseId/preview',  previewAnalyseHTML);
+router.get('/analyse/:analyseId/preview', protect, previewAnalyseHTML);
 
 /**
  * @route   POST /api/pdf/analyse/:analyseId/upload
  * @desc    Génère un PDF et l'upload sur Cloudinary
  * @access  Private
  */
-router.post('/analyse/:analyseId/upload',  generateAndUploadPDF);
+router.post('/analyse/:analyseId/upload', protect, generateAndUploadPDF);
 
 /**
  * @route   GET /api/pdf/test

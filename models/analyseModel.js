@@ -210,6 +210,13 @@ AnalyseSchema.pre('save', function (next) {
   // Middleware pour recalculer prixTotal, montantRecus, avance et reliquat avant de mettre à jour un document via findOneAndUpdate
   AnalyseSchema.pre('findOneAndUpdate', async function (next) {
     const update = this.getUpdate();
+
+    // Sans champ de prix dans la mise a jour (ajout d'un resultat, d'un
+    // fichier, compteur SMS...), rien a recalculer : sinon pc1 + pc2 +
+    // deplacement etaient rajoutes au prixTotal a chaque appel.
+    const champsPrix = ['prixTotal', 'prixPartenaire', 'prixPatient', 'pc1', 'pc2', 'deplacement', 'avance'];
+    const set = (update && update.$set) || {};
+    if (!champsPrix.some((c) => set[c] !== undefined)) return next();
   
     // Obtenir le document actuel pour accéder à ses valeurs
     const document = await mongoose.model('Analyse').findById(this.getQuery()._id);

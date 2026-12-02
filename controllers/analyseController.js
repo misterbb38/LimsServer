@@ -173,6 +173,7 @@ exports.createAnalyse = asyncHandler(async (req, res) => {
       prixPartenaire,
       prixPatient,
       reduction,
+      typeReduction: typeReduction || undefined,
       pc1,
       pc2,
       deplacement,
@@ -220,8 +221,8 @@ exports.getAnalyses = asyncHandler(async (req, res) => {
     const analyses = await Analyse.find()
         .populate('userId', 'nom prenom email adresse  smsCount telephone dateNaissance age nip createdAt updatedAt sexe') // Inclure createdAt et updatedAt
         .populate('tests', 'nom description categories machineA machineB valeurMachineA valeurMachineB interpretationA interpretationB prixAssurance prixPaf prixSococim  prixClinique prixIpm coeficiantB  montantRecus') // Inclure createdAt et updatedAt
-        .populate('partenaireId', 'nom typePartenaire')
-        .populate('cliniquePartenaireId', 'nom typePartenaire telephone')
+        .populate('partenaireId', 'nom typePartenaire email')
+        .populate('cliniquePartenaireId', 'nom typePartenaire telephone email')
         // Noms des parametres dans le detail de prelevement (tooltip de
         // la colonne Prelevement de la page Analyse).
         .populate('prelevement.parametres.testId', 'nom')
@@ -283,8 +284,8 @@ exports.getAnalysesPatient = asyncHandler(async (req, res) => {
         .populate('userId', 'nom prenom email adresse  smsCount telephone dateNaissance age nip createdAt updatedAt')
         .populate('userId', 'nom prenom email adresse  telephone dateNaissance age nip createdAt updatedAt sexe') // Inclure createdAt et updatedAt
         .populate('tests', 'nom description categories machineA machineB valeurMachineA valeurMachineB interpretationA interpretationB prixAssurance prixPaf prixIpm prixSococim  prixClinique coeficiantB  montantRecus') // Inclure createdAt et updatedAt
-        .populate('partenaireId', 'nom typePartenaire')
-        .populate('cliniquePartenaireId', 'nom typePartenaire telephone')
+        .populate('partenaireId', 'nom typePartenaire email')
+        .populate('cliniquePartenaireId', 'nom typePartenaire telephone email')
         // Noms des parametres dans le detail de prelevement (tooltip de
         // la colonne Prelevement de la page Analyse).
         .populate('prelevement.parametres.testId', 'nom')
@@ -300,7 +301,7 @@ exports.getAnalysesPatient = asyncHandler(async (req, res) => {
 
         .populate({
             path: 'resultat', // Modifier ici pour correspondre au champ de votre schéma Analyse qui contient les ID des résultats
-            select: 'valeur remarque qualitatif interpretationA interpretationB methode dernierResultatAnterieur testId statutInterpretation typePrelevement lieuPrelevement statutMachine datePrelevement updatedBy createdAt updatedAt observations culture gram conclusion',
+            select: 'valeur exceptions remarque qualitatif interpretationA interpretationB methode dernierResultatAnterieur testId statutInterpretation typePrelevement lieuPrelevement statutMachine datePrelevement updatedBy createdAt updatedAt observations culture gram conclusion',
             populate: [
                 {
                     path: 'testId',
@@ -355,11 +356,11 @@ exports.getAnalysesClinique = asyncHandler(async (req, res) => {
         });
     }
 
-    const analyses = await Analyse.find({ partenaireId: partenaireId })
+    const analyses = await Analyse.find({ $or: [{ partenaireId: partenaireId }, { cliniquePartenaireId: partenaireId }] })
         .populate('userId', 'nom prenom email adresse  smsCount telephone dateNaissance age nip createdAt updatedAt sexe')
         .populate('tests', 'nom description categories machineA machineB valeurMachineA valeurMachineB interpretationA interpretationB prixAssurance prixPaf prixIpm prixSococim  prixClinique coeficiantB montantRecus')
-        .populate('partenaireId', 'nom typePartenaire')
-        .populate('cliniquePartenaireId', 'nom typePartenaire telephone')
+        .populate('partenaireId', 'nom typePartenaire email')
+        .populate('cliniquePartenaireId', 'nom typePartenaire telephone email')
         .populate({
             path: 'historiques',
             select: 'status description date createdAt updatedAt',
@@ -370,7 +371,7 @@ exports.getAnalysesClinique = asyncHandler(async (req, res) => {
         })
         .populate({
             path: 'resultat',
-            select: 'valeur remarque qualitatif interpretationA interpretationB methode dernierResultatAnterieur testId statutInterpretation typePrelevement lieuPrelevement statutMachine datePrelevement updatedBy createdAt updatedAt observations culture gram conclusion',
+            select: 'valeur exceptions remarque qualitatif interpretationA interpretationB methode dernierResultatAnterieur testId statutInterpretation typePrelevement lieuPrelevement statutMachine datePrelevement updatedBy createdAt updatedAt observations culture gram conclusion',
             populate: [
                 {
                     path: 'testId',
@@ -404,8 +405,8 @@ exports.getAnalyse = asyncHandler(async (req, res) => {
     const analyse = await Analyse.findById(req.params.id)
         .populate('userId', 'nom prenom email  smsCount adresse dateNaissance age nip telephone createdAt updatedAt sexe ')
         .populate('tests', 'nom description categories machineA machineB machineA machineB valeurMachineA valeurMachineB interpretationA interpretationB prixSococime prixAssurance prixPaf prixIpm prixClinique coeficiantB  montantRecus categorie')
-        .populate('partenaireId', 'nom typePartenaire')
-        .populate('cliniquePartenaireId', 'nom typePartenaire telephone')
+        .populate('partenaireId', 'nom typePartenaire email')
+        .populate('cliniquePartenaireId', 'nom typePartenaire telephone email')
         // Noms des parametres dans le detail de prelevement (tooltip de
         // la colonne Prelevement de la page Analyse).
         .populate('prelevement.parametres.testId', 'nom')
@@ -421,7 +422,7 @@ exports.getAnalyse = asyncHandler(async (req, res) => {
 
         .populate({
             path: 'resultat', // Modifier ici pour correspondre au champ de votre schéma Analyse qui contient les ID des résultats
-            select: 'valeur remarque qualitatif interpretation dernierResultatAnterieur methode testId statutInterpretation interpretationA interpretationB typePrelevement lieuPrelevement statutMachine datePrelevement updatedBy createdAt updatedAt observations culture gram conclusion',
+            select: 'valeur exceptions remarque qualitatif interpretation dernierResultatAnterieur methode testId statutInterpretation interpretationA interpretationB typePrelevement lieuPrelevement statutMachine datePrelevement updatedBy createdAt updatedAt observations culture gram conclusion',
             populate: [
                 {
                     path: 'testId',
@@ -625,7 +626,16 @@ exports.updateAnalyse = asyncHandler(async (req, res) => {
 
     let analyse = await Analyse.findById(req.params.id);
     if (!analyse) {
-        return res.status(404).send('Analyse non trouvée');
+        return res.status(404).json({ success: false, error: 'Analyse non trouvée', message: 'Analyse non trouvée' });
+    }
+
+    // Ancienne analyse sans detail de paiements : si le formulaire n'envoie
+    // ni lignes de paiement ni avance, on garde l'avance deja enregistree
+    // (sinon une analyse payee repassait en "Impayée" a la moindre modification).
+    const aDesLignes = Array.isArray(paiementsArr) && paiementsArr.length > 0;
+    const ancienSansDetail = !Array.isArray(analyse.paiements) || analyse.paiements.length === 0;
+    if (!aDesLignes && req.body.avance === undefined && ancienSansDetail) {
+        avanceCalcule = Number(analyse.avance) || 0;
     }
 
     // Mode test : mise a jour manuelle du numero d'analyse (identifiant),
@@ -653,12 +663,12 @@ exports.updateAnalyse = asyncHandler(async (req, res) => {
     let prixTotal = 0;
     let prixPartenaire = 0;
     let prixPatient = 0;
-    let typePartenaire = analyse.partenaireId ? (await Partenaire.findById(analyse.partenaireId)).typePartenaire : null;
+    let typePartenaire = analyse.partenaireId ? ((await Partenaire.findById(analyse.partenaireId))?.typePartenaire || null) : null;
 
     if (partenaireId && mongoose.Types.ObjectId.isValid(partenaireId) && (!analyse.partenaireId || analyse.partenaireId.toString() !== partenaireId)) {
         const partenaire = await Partenaire.findById(partenaireId);
         if (!partenaire) {
-            return res.status(404).send('Partenaire non trouvé');
+            return res.status(404).json({ success: false, error: 'Partenaire non trouvé', message: 'Partenaire non trouvé' });
         }
         analyse.partenaireId = partenaire._id;
         typePartenaire = partenaire.typePartenaire;
@@ -668,6 +678,8 @@ exports.updateAnalyse = asyncHandler(async (req, res) => {
         analyse.pourcentageCouverture = pourcentageCouverture;
         if (analyse.pourcentageCouverture === 0) {
             analyse.partenaireId = undefined;
+            // Le partenaire est retire : on ne tarife plus a sa grille.
+            typePartenaire = null;
         }
     }
 

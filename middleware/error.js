@@ -23,9 +23,13 @@ const errorHandler = (err, req, res, next) => {
         error = new ErrorResponse(message, 400)
     }
 
-    res.status(error.statusCode || 500).json({
+    // Un controleur peut avoir fixe le statut (res.status(400) puis throw).
+    const statut = error.statusCode || (res.statusCode && res.statusCode !== 200 ? res.statusCode : 500);
+    const texte = (Array.isArray(error.message) ? error.message.join(', ') : error.message) || 'Erreur serveur';
+    res.status(statut).json({
         success: false,
-        error: error.message || 'Erreur serveur'
+        error: texte,
+        message: texte
     });
 };
 

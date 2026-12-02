@@ -1,6 +1,35 @@
 const asyncHandler = require('../middleware/async');
 const Historique = require('../models/historiqueModel'); // Assurez-vous que le chemin vers votre modèle est correct
 const Analyse = require('../models/analyseModel');
+const Notification = require('../models/notificationModel');
+const User = require('../models/userModel');
+
+// Qui prevenir quand une analyse change d'etape.
+const DESTINATAIRES = {
+    'Échantillon collecté': ['technicien'],
+    'Livré au laboratoire': ['technicien'],
+    'Validation technique': ['medecin', 'docteur', 'biologiste'],
+    'Validé': ['acceuil', 'accueil'],
+    'Annulé': ['acceuil', 'accueil', 'technicien'],
+};
+
+// Cree les notifications de la cloche. Ne bloque jamais l'enregistrement
+// de l'historique : une erreur ici est seulement journalisee.
+const notifierEtape = async (analyse, status, auteurId) => {
+    try {
+        const roles = DESTINATAIRES[status];
+        if (!roles) return;
+        const destinataires = await User.find({ userType: { $in: roles } }).select('_id');
+        const message = `Analyse ${analyse.identifiant || ''} : ${status}`;
+        const docs = destinataires
+            .filter((u) => String(u._id) !== String(auteurId || ''))
+            .map((u) => ({ userId: u._id, message }));
+        if (docs.length) await Notification.insertMany(docs);
+    } catch (e) {
+        console.error('Notification non creee :', e.message);
+    }
+};
+
 // Créer un nouvel historique
 exports.createHistorique = asyncHandler(async (req, res) => {
     const { analyseId, status, description, updatedBy } = req.body;
@@ -22,6 +51,8 @@ exports.createHistorique = asyncHandler(async (req, res) => {
     // Ajoutez l'historique à l'analyse
     analyse.historiques.push(historique._id);
     await analyse.save(); // Sauvegardez les modifications sur l'analyse
+
+    await notifierEtape(analyse, status, updatedBy);
 
     // Répondre avec le nouvel historique créé
     res.status(201).json({ success: true, data: historique });

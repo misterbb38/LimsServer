@@ -154,7 +154,7 @@ exports.getEtiquettesStats = asyncHandler(async (req, res) => {
     let matchQuery = {};
     if (year) {
         const startDate = new Date(`${year}-01-01`);
-        const endDate = new Date(`${year}-12-31`);
+        const endDate = new Date(`${year}-12-31T23:59:59.999Z`);
         matchQuery.createdAt = { $gte: startDate, $lte: endDate };
     }
     if (partenaireId) {
@@ -221,7 +221,7 @@ exports.getEtiquettesStats = asyncHandler(async (req, res) => {
 
 //     if (annee) {
 //         const startDate = new Date(`${annee}-01-01`);
-//         const endDate = new Date(`${annee}-12-31`);
+//         const endDate = new Date(`${annee}-12-31T23:59:59.999Z`);
 //         matchQuery.createdAt = { $gte: startDate, $lte: endDate };
 //     }
 
@@ -327,7 +327,7 @@ exports.getEtiquettesByPartenaire = asyncHandler(async (req, res) => {
 
     if (annee) {
         const startDate = new Date(`${annee}-01-01`);
-        const endDate = new Date(`${annee}-12-31`);
+        const endDate = new Date(`${annee}-12-31T23:59:59.999Z`);
         matchQuery.createdAt = { $gte: startDate, $lte: endDate };
     }
 

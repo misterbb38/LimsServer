@@ -214,7 +214,7 @@ exports.updateProfile = asyncHandler(async (req, res) => {
 
   // Générer un NIP uniquement si l'utilisateur n'en a pas déjà un
   if (!user.nip) {
-    const nip = await getNextId('patientId');
+    const nip = await getNextNip();
     updateData.nip = nip;
   }
 
@@ -311,8 +311,9 @@ exports.updateProfileUser = asyncHandler(async (req, res) => {
     }
 
     if (req.body.password) {
-      const salt = await bcrypt.genSalt(10);
-      user.password = await bcrypt.hash(req.body.password, salt);
+      // Le hook pre('save') du modele hache deja le mot de passe : le hacher
+      // ici aussi le hachait deux fois et rendait la connexion impossible.
+      user.password = req.body.password;
     }
 
     const updatedUser = await user.save();
@@ -409,7 +410,7 @@ exports.getPatientStatistics = asyncHandler(async (req, res) => {
   // Ajouter le filtre par année si spécifié
   if (year) {
     const startDate = new Date(`${year}-01-01`);
-    const endDate = new Date(`${year}-12-31`);
+    const endDate = new Date(`${year}-12-31T23:59:59.999Z`);
     filter.$and = [
       { createdAt: { $gte: startDate } },
       { createdAt: { $lte: endDate } }

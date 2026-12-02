@@ -1,16 +1,18 @@
 const asyncHandler = require('express-async-handler');
 const Partenaire = require('../models/PartenaireModel');
+const User = require('../models/userModel');
 const readExcelFile = require('read-excel-file/node');
 const multer = require('multer');
 const upload = multer({ dest: 'uploads/' });
 
 // Créer un nouveau partenaire
 exports.createPartenaire = asyncHandler(async (req, res) => {
-    const { nom, telephone, typePartenaire, nip } = req.body;
+    const { nom, telephone, typePartenaire, nip, email } = req.body;
     const partenaire = await Partenaire.create({
         nom,
         typePartenaire,
         telephone,
+        ...(email ? { email } : {}),
         // NIP : seulement pour les cliniques partenaires (acces au
         // dashboard). On le laisse non-defini si non fourni.
         ...(nip ? { nip } : {}),
@@ -67,6 +69,9 @@ exports.deletePartenaire = asyncHandler(async (req, res) => {
         res.status(404);
         throw new Error('Partenaire non trouvé');
     }
+    // Les comptes de connexion rattaches (espace clinique) sont supprimes
+    // avec le partenaire : sinon ils pouvaient encore se connecter.
+    await User.deleteMany({ userType: 'partenaire', partenaireId: partenaire._id });
     res.status(200).json({
         success: true,
         data: {}

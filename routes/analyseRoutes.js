@@ -22,7 +22,8 @@ const { protect } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
-
+// Toutes les routes d'analyses demandent une connexion.
+router.use(protect);
 
 router.get('/:analyseId/tests', getTestIdsByAnalyse);
 // Définir la route pour obtenir l'utilisation des tests par mois
