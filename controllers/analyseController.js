@@ -242,7 +242,7 @@ exports.getAnalyses = asyncHandler(async (req, res) => {
             populate: [
                 {
                     path: 'testId',
-                    select: 'nom categories machineA machineB valeurMachineA valeurMachineB  valeur interpretationA interpretationB' // Assurez-vous que 'nom' est le champ du schéma Test contenant le nom du test
+                    select: 'nom categories machineA machineB valeurMachineA valeurMachineB  valeur interpretationA interpretationB conclusions' // Assurez-vous que 'nom' est le champ du schéma Test contenant le nom du test
                 },
                 {
                     path: 'updatedBy',
@@ -305,7 +305,7 @@ exports.getAnalysesPatient = asyncHandler(async (req, res) => {
             populate: [
                 {
                     path: 'testId',
-                    select: 'nom categories machineA machineB valeurMachineA valeurMachineB  valeur interpretationA interpretationB' // Assurez-vous que 'nom' est le champ du schéma Test contenant le nom du test
+                    select: 'nom categories machineA machineB valeurMachineA valeurMachineB  valeur interpretationA interpretationB conclusions' // Assurez-vous que 'nom' est le champ du schéma Test contenant le nom du test
                 },
                 {
                     path: 'updatedBy',
@@ -375,7 +375,7 @@ exports.getAnalysesClinique = asyncHandler(async (req, res) => {
             populate: [
                 {
                     path: 'testId',
-                    select: 'nom categories machineA machineB valeurMachineA valeurMachineB valeur interpretationA interpretationB'
+                    select: 'nom categories machineA machineB valeurMachineA valeurMachineB valeur interpretationA interpretationB conclusions'
                 },
                 {
                     path: 'updatedBy',
@@ -404,7 +404,7 @@ exports.getAnalysesClinique = asyncHandler(async (req, res) => {
 exports.getAnalyse = asyncHandler(async (req, res) => {
     const analyse = await Analyse.findById(req.params.id)
         .populate('userId', 'nom prenom email  smsCount adresse dateNaissance age nip telephone createdAt updatedAt sexe ')
-        .populate('tests', 'nom description categories machineA machineB machineA machineB valeurMachineA valeurMachineB interpretationA interpretationB prixSococime prixAssurance prixPaf prixIpm prixClinique coeficiantB  montantRecus categorie')
+        .populate('tests', 'nom description categories conclusions machineA machineB machineA machineB valeurMachineA valeurMachineB interpretationA interpretationB prixSococime prixAssurance prixPaf prixIpm prixClinique coeficiantB  montantRecus categorie')
         .populate('partenaireId', 'nom typePartenaire email')
         .populate('cliniquePartenaireId', 'nom typePartenaire telephone email')
         // Noms des parametres dans le detail de prelevement (tooltip de
@@ -426,7 +426,7 @@ exports.getAnalyse = asyncHandler(async (req, res) => {
             populate: [
                 {
                     path: 'testId',
-                    select: 'nom categories machineA machineB valeurMachineA valeurMachineB valeur interpretationA interpretationB ' // Assurez-vous que 'nom' est le champ du schéma Test contenant le nom du test
+                    select: 'nom categories machineA machineB valeurMachineA valeurMachineB valeur interpretationA interpretationB conclusions' // Assurez-vous que 'nom' est le champ du schéma Test contenant le nom du test
                 },
                 {
                     path: 'updatedBy',
