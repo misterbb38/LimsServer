@@ -30,16 +30,39 @@ const notifierEtape = async (analyse, status, auteurId) => {
     }
 };
 
+// Qui peut poser les deux etapes de validation. La validation biologique
+// signe le compte rendu : elle est reservee aux biologistes et medecins.
+const VALIDATEURS = {
+    'Validation technique': ['technicien', 'biologiste', 'docteur', 'medecin', 'superadmin'],
+    'Validé': ['biologiste', 'docteur', 'medecin', 'superadmin'],
+};
+
+// Refuse (403/400) une validation que l'utilisateur n'a pas le droit de
+// poser ou qui n'a pas de sens pour ce dossier. Renvoie le message d'erreur
+// ou null.
+const refusValidation = async (req, analyse, status) => {
+    const roles = VALIDATEURS[status];
+    if (!roles) return null;
+    if (!roles.includes(req.user?.userType)) {
+        return { code: 403, message: `Votre profil ne permet pas de poser l'étape « ${status} ».` };
+    }
+    const sansResultat =
+        (analyse.resultat || []).length === 0 && (analyse.fileResultat || []).length === 0;
+    if (sansResultat) {
+        return { code: 400, message: 'Aucun résultat saisi : le dossier ne peut pas encore être validé.' };
+    }
+    if (status === 'Validé') {
+        const deja = await Historique.exists({ _id: { $in: analyse.historiques }, status: 'Validé' });
+        if (deja) return { code: 400, message: 'Ce dossier est déjà validé.' };
+    }
+    return null;
+};
+
 // Créer un nouvel historique
 exports.createHistorique = asyncHandler(async (req, res) => {
-    const { analyseId, status, description, updatedBy } = req.body;
-
-    const historique = await Historique.create({
-        analyseId,
-        status,
-        description,
-        updatedBy // Assurez-vous que ce champ est fourni par le contexte d'authentification ou passé explicitement
-    });
+    const { analyseId, status } = req.body;
+    // La description est facultative : a defaut, le nom de l'etape.
+    const description = String(req.body.description || '').trim() || status;
 
     // Trouver l'analyse correspondante et ajouter l'ID de l'historique au tableau d'historiques
     const analyse = await Analyse.findById(analyseId);
@@ -47,6 +70,22 @@ exports.createHistorique = asyncHandler(async (req, res) => {
         res.status(404);
         throw new Error('Analyse non trouvée');
     }
+
+    const refus = await refusValidation(req, analyse, status);
+    if (refus) {
+        res.status(refus.code);
+        throw new Error(refus.message);
+    }
+
+    // L'auteur est toujours l'utilisateur connecte : c'est son nom qui
+    // signe le compte rendu quand il valide.
+    const updatedBy = req.user?._id || req.body.updatedBy;
+    const historique = await Historique.create({
+        analyseId,
+        status,
+        description,
+        updatedBy
+    });
 
     // Ajoutez l'historique à l'analyse
     analyse.historiques.push(historique._id);
@@ -88,7 +127,25 @@ exports.updateHistorique = asyncHandler(async (req, res) => {
         throw new Error('Historique non trouvé');
     }
 
-    historique = await Historique.findByIdAndUpdate(req.params.id, req.body, {
+    // Transformer une ligne existante en validation revient a valider : memes
+    // droits, memes controles, et la ligne prend le nom de celui qui valide
+    // (sinon le compte rendu est signe par l'auteur de l'ancienne ligne).
+    const maj = { ...req.body };
+    if (maj.status && maj.status !== historique.status && VALIDATEURS[maj.status]) {
+        const analyse = await Analyse.findOne({ historiques: historique._id });
+        if (analyse) {
+            const refus = await refusValidation(req, analyse, maj.status);
+            if (refus) {
+                res.status(refus.code);
+                throw new Error(refus.message);
+            }
+        }
+        maj.updatedBy = req.user?._id;
+    } else {
+        delete maj.updatedBy;
+    }
+
+    historique = await Historique.findByIdAndUpdate(req.params.id, maj, {
         new: true,
         runValidators: true
     });
@@ -98,12 +155,23 @@ exports.updateHistorique = asyncHandler(async (req, res) => {
 
 // Supprimer un historique
 exports.deleteHistorique = asyncHandler(async (req, res) => {
-    const historique = await Historique.findByIdAndDelete(req.params.id);
+    const existant = await Historique.findById(req.params.id);
 
-    if (!historique) {
+    if (!existant) {
         res.status(404);
         throw new Error('Historique non trouvé');
     }
+
+    // Retirer une validation est reserve a ceux qui peuvent la poser.
+    const roles = VALIDATEURS[existant.status];
+    if (roles && !roles.includes(req.user?.userType)) {
+        res.status(403);
+        throw new Error(`Votre profil ne permet pas de retirer l'étape « ${existant.status} ».`);
+    }
+
+    const historique = await Historique.findByIdAndDelete(req.params.id);
+    // La ligne ne doit pas rester referencee par le dossier.
+    await Analyse.updateMany({ historiques: historique._id }, { $pull: { historiques: historique._id } });
 
 
     res.status(200).json({ success: true, data: {} });
