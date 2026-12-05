@@ -127,6 +127,40 @@ const resultatSchema = new mongoose.Schema({
       log: String,
     },
 
+    // --------------- Anticorps antinucleaires solubles (ENA / ECT) ---------
+    // 7 anticorps rendus chacun sur une ligne : statut (Positif / Négatif) et,
+    // si positif, le commentaire d'interpretation imprime juste apres.
+    ect: {
+      rnpSm: { statut: String, commentaire: String },
+      sm:    { statut: String, commentaire: String },
+      ssa:   { statut: String, commentaire: String },
+      ro52:  { statut: String, commentaire: String },
+      ssb:   { statut: String, commentaire: String },
+      scl70: { statut: String, commentaire: String },
+      jo1:   { statut: String, commentaire: String },
+    },
+
+    // --------------- HOMA-IR (indice de resistance a l'insuline) -----------
+    // Calcule a partir de l'insulinemie et de la glycemie a jeun.
+    homa: {
+      insuline: { valeur: Number, unite: String },  // µUI/mL
+      glycemie: { valeur: Number, unite: String },  // g/L
+      indice:   { valeur: Number, unite: String },  // sans unite (calcule)
+    },
+
+    // --------------- Electrophorese des proteines seriques -----------------
+    // 5 fractions (g/L et, facultatif, %) + la courbe sortie par l'appareil
+    // (adresse de l'image).
+    electrophoreseProteines: {
+      proteinesTotales: { valeur: Number, unite: String },
+      albumine: { valeur: Number, pourcentage: Number },
+      alpha1:   { valeur: Number, pourcentage: Number },
+      alpha2:   { valeur: Number, pourcentage: Number },
+      beta:     { valeur: Number, pourcentage: Number },
+      gamma:    { valeur: Number, pourcentage: Number },
+      courbe: String,
+    },
+
     // --------------- HPV (Papillomavirus humain) ---------------
     // 3 resultats : HPV 16, HPV 18 et 45, Autres HPV.
     // Valeurs : 'Positive' ou 'Négative'.
@@ -498,6 +532,13 @@ compteAddis: {
   },
   datePrelevement: Date,
 
+  // Resultat verifie par un second passage : mention "Résultat contrôlé"
+  // imprimee sous le resultat.
+  controle: {
+    type: Boolean,
+    default: false
+  },
+
   remarque: {
     type: String,
     default: ''
@@ -742,6 +783,22 @@ if (exceptions.compteAddis) {
     }
   }
 
+  // 14 bis. HOMA-IR = insuline (µUI/mL) x glycemie (mmol/L) / 22,5
+  // La glycemie est saisie en g/L : mmol/L = g/L / 0,18016.
+  if (exceptions.homa) {
+    const { insuline, glycemie } = exceptions.homa;
+    if (insuline?.valeur && glycemie?.valeur) {
+      const glycemieMmol = glycemie.valeur / 0.18016;
+      const indice = (insuline.valeur * glycemieMmol) / 22.5;
+      exceptions.homa.insuline.unite = 'µUI/mL';
+      exceptions.homa.glycemie.unite = 'g/L';
+      exceptions.homa.indice = {
+        valeur: parseFloat(indice.toFixed(2)),
+        unite: ''
+      };
+    }
+  }
+
   // 15. Gaz du sang
   // Normalisation unites/references figees + calculs automatiques
   // si certaines valeurs derivables sont absentes.
@@ -982,7 +1039,8 @@ resultatSchema.pre('findOneAndUpdate', async function(next) {
     'exceptions.cholesterolLdl', 'exceptions.lipidesTotaux', 'exceptions.microalbuminurie24h',
     'exceptions.proteinurie24h', 'exceptions.bilirubineIndirecte',
     'exceptions.gazDuSang', 'exceptions.tauxProthrombine',
-    'exceptions.spermogramme'
+    'exceptions.spermogramme',
+    'exceptions.ect', 'exceptions.homa', 'exceptions.electrophoreseProteines'
   ];
 
   exceptionFields.forEach(field => {

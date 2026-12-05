@@ -1,6 +1,7 @@
 const asyncHandler = require('express-async-handler');
 const Resultat = require('../models/resultatModel');
 const Analyse = require('../models/analyseModel');
+const cloudinary = require('../config/cloudinaryConfig');
 
 
 
@@ -26,6 +27,7 @@ exports.createResultat = asyncHandler(async (req, res) => {
       datePrelevement,
       qualitatif,
       remarque,
+      controle,
       updatedBy,
       exceptions       // <- Ajout du champ "exceptions" (qbc, groupeSanguin, etc.)
     } = req.body;
@@ -58,6 +60,7 @@ exports.createResultat = asyncHandler(async (req, res) => {
       datePrelevement,
       qualitatif,
       remarque,
+      controle,
       updatedBy,
       exceptions    // <---- insertion du champ "exceptions" dans le document
     });
@@ -71,6 +74,20 @@ exports.createResultat = asyncHandler(async (req, res) => {
   });
 
   
+// Envoi de la courbe d'un resultat (electrophorese) : l'image est deposee
+// sur Cloudinary, l'adresse est renvoyee pour etre enregistree avec le
+// resultat.
+exports.envoyerCourbe = asyncHandler(async (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ success: false, message: 'Aucune image reçue' });
+    }
+    const result = await cloudinary.uploader.upload(req.file.path, {
+        folder: 'courbesResultats',
+        type: 'upload'
+    });
+    res.status(201).json({ success: true, url: result.secure_url });
+});
+
 // Obtenir tous les résultats
 exports.getAllResultats = asyncHandler(async (req, res) => {
     const resultats = await Resultat.find()

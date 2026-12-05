@@ -7,8 +7,10 @@ const {
     getAllResultats,
     getResultatById,
     updateResultat,
-    deleteResultat
+    deleteResultat,
+    envoyerCourbe
 } = require('../controllers/resultatController');
+const upload = require('../middleware/uploadMiddleware');
 
 const router = express.Router();
 
@@ -16,6 +18,9 @@ const router = express.Router();
 router.route('/')
     .post(protect, createResultat) // Créer un nouveau résultat
     .get(protect, getAllResultats); // Obtenir tous les résultats
+
+// Courbe d'un resultat (image), a declarer avant les routes "/:id"
+router.post('/courbe', protect, upload.single('courbe'), envoyerCourbe);
 
 // Routes pour obtenir, mettre à jour, et supprimer un résultat spécifique par son ID
 router.route('/:id')
