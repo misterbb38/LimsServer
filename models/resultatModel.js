@@ -128,8 +128,10 @@ const resultatSchema = new mongoose.Schema({
     },
 
     // --------------- Anticorps antinucleaires solubles (ENA / ECT) ---------
-    // 7 anticorps rendus chacun sur une ligne : statut (Positif / Négatif) et,
-    // si positif, le commentaire d'interpretation imprime juste apres.
+    // Un anticorps par ligne : statut (Positif / Douteux / Négatif) et, si
+    // positif ou douteux, le commentaire d'interpretation imprime juste apres.
+    // Le parametre ECT rend les 7 premiers ; "ECT PROFIL" rend tout le tableau
+    // de la notice EUROIMMUN.
     ect: {
       rnpSm: { statut: String, commentaire: String },
       sm:    { statut: String, commentaire: String },
@@ -138,6 +140,24 @@ const resultatSchema = new mongoose.Schema({
       ssb:   { statut: String, commentaire: String },
       scl70: { statut: String, commentaire: String },
       jo1:   { statut: String, commentaire: String },
+      pmScl: { statut: String, commentaire: String },
+      cenpA: { statut: String, commentaire: String },
+      cenpB: { statut: String, commentaire: String },
+      pcna:  { statut: String, commentaire: String },
+      dsDna: { statut: String, commentaire: String },
+      nucleosomes: { statut: String, commentaire: String },
+      histones:    { statut: String, commentaire: String },
+      ribP:  { statut: String, commentaire: String },
+      amaM2: { statut: String, commentaire: String },
+      dfs70: { statut: String, commentaire: String },
+      mi2a:  { statut: String, commentaire: String },
+      mi2b:  { statut: String, commentaire: String },
+      ku:    { statut: String, commentaire: String },
+      rp11:  { statut: String, commentaire: String },
+      rp155: { statut: String, commentaire: String },
+      sp100: { statut: String, commentaire: String },
+      pml:   { statut: String, commentaire: String },
+      gp210: { statut: String, commentaire: String },
     },
 
     // --------------- HOMA-IR (indice de resistance a l'insuline) -----------
@@ -783,13 +803,13 @@ if (exceptions.compteAddis) {
     }
   }
 
-  // 14 bis. HOMA-IR = insuline (µUI/mL) x glycemie (mmol/L) / 22,5
-  // La glycemie est saisie en g/L : mmol/L = g/L / 0,18016.
+  // 14 bis. HOMA-IR = insuline (µUI/mL) x glycemie (g/L) / 4,05
+  // Formule classique insuline x glycemie (mmol/L) / 22,5 ecrite pour une
+  // glycemie en g/L (22,5 x 0,18 = 4,05).
   if (exceptions.homa) {
     const { insuline, glycemie } = exceptions.homa;
     if (insuline?.valeur && glycemie?.valeur) {
-      const glycemieMmol = glycemie.valeur / 0.18016;
-      const indice = (insuline.valeur * glycemieMmol) / 22.5;
+      const indice = (insuline.valeur * glycemie.valeur) / 4.05;
       exceptions.homa.insuline.unite = 'µUI/mL';
       exceptions.homa.glycemie.unite = 'g/L';
       exceptions.homa.indice = {
