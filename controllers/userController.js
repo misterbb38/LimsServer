@@ -5,6 +5,7 @@ const User = require('../models/userModel'); // Ajustez le chemin selon votre st
 const Notification = require('../models/notificationModel.js')
 const cloudinary = require('../config/cloudinaryConfig');
 const { getNextNip } = require('../middleware/idGenerator');
+const { accorderAge } = require('../utils/agePatient');
 
 // const Counter = require('../models/Counter');
 
@@ -57,16 +58,19 @@ exports.signup = asyncHandler(async (req, res) => {
 
   const nip = await getNextNip(); // Générer le NIP
 
+  // Age et date de naissance toujours accordes (voir utils/agePatient.js)
+  const naissance = accorderAge({ dateNaissance, age }, {});
+
   // Créer un nouvel utilisateur
   const user = await User.create({
     nom,
     prenom,
     email,
-    dateNaissance,
+    dateNaissance: naissance.dateNaissance ?? dateNaissance,
     password, // Sera hashé automatiquement par le hook pre 'save'
     adresse,
     telephone,
-    age,
+    age: naissance.age ?? age,
     sexe,
     nip,
     userType,
@@ -172,6 +176,17 @@ exports.updateProfile = asyncHandler(async (req, res) => {
   if (!user) {
     return res.status(404).json({ message: 'Utilisateur non trouvé.' });
   }
+
+  // Age et date de naissance toujours accordes : corriger l'age seul met
+  // aussi a jour la date de naissance (sinon l'ancien age resterait affiche
+  // sur les comptes rendus), et inversement.
+  Object.assign(
+    updateData,
+    accorderAge(
+      { dateNaissance: updateData.dateNaissance, age: updateData.age },
+      user
+    )
+  );
 
   // Si un nouveau mot de passe est fourni, le hacher
   if (password) {
