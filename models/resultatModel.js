@@ -181,6 +181,20 @@ const resultatSchema = new mongoose.Schema({
       courbe: String,
     },
 
+    // --------------- Electrophorese de l'hemoglobine -----------------------
+    // Pourcentage de chaque fraction presente, commentaire (profil AA, AS,
+    // SS...) et courbe sortie par l'appareil (adresse de l'image).
+    electrophoreseHemoglobine: {
+      hbA:  { pourcentage: Number },
+      hbA2: { pourcentage: Number },
+      hbF:  { pourcentage: Number },
+      hbS:  { pourcentage: Number },
+      hbC:  { pourcentage: Number },
+      hbE:  { pourcentage: Number },
+      commentaire: String,
+      courbe: String,
+    },
+
     // --------------- HPV (Papillomavirus humain) ---------------
     // 3 resultats : HPV 16, HPV 18 et 45, Autres HPV.
     // Valeurs : 'Positive' ou 'Négative'.
@@ -1060,7 +1074,8 @@ resultatSchema.pre('findOneAndUpdate', async function(next) {
     'exceptions.proteinurie24h', 'exceptions.bilirubineIndirecte',
     'exceptions.gazDuSang', 'exceptions.tauxProthrombine',
     'exceptions.spermogramme',
-    'exceptions.ect', 'exceptions.homa', 'exceptions.electrophoreseProteines'
+    'exceptions.ect', 'exceptions.homa', 'exceptions.electrophoreseProteines',
+    'exceptions.electrophoreseHemoglobine'
   ];
 
   exceptionFields.forEach(field => {
