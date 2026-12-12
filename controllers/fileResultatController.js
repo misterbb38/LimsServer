@@ -9,6 +9,12 @@ const path = require('path');
 // Fonction pour ajouter un nouveau fichier résultat
 exports.uploadFile = asyncHandler(async (req, res) => {
     const { analyseId, patientId, updatedBy } = req.body;
+    if (!req.file) {
+        return res.status(400).json({ success: false, message: 'Aucun fichier reçu (PDF attendu).' });
+    }
+    if (!analyseId || !(await Analyse.exists({ _id: analyseId }))) {
+        return res.status(404).json({ success: false, message: 'Analyse non trouvée' });
+    }
     const result = await cloudinary.uploader.upload(req.file.path, {
         folder: 'resultatExterne',
         use_filename: true,
@@ -89,17 +95,21 @@ exports.deleteFile = asyncHandler(async (req, res) => {
         return res.status(404).json({ success: false, message: 'File not found' });
     }
 
-    // Remove the file from Cloudinary
-    if (file.filename) {
-        await cloudinary.uploader.destroy(file.filename);
-    }
-
-    // Supprimer la référence du fileResultat de l'analyse correspondante
+    // D'abord detacher le fichier du dossier : si Cloudinary echoue, le
+    // dossier ne doit pas garder une reference vers un fichier supprime.
     await Analyse.findByIdAndUpdate(
         file.analyseId,
         { $pull: { fileResultat: file._id } },
         { new: true, useFindAndModify: false }
     );
+
+    if (file.filename) {
+        try {
+            await cloudinary.uploader.destroy(file.filename);
+        } catch (e) {
+            console.error('Suppression Cloudinary impossible :', e.message);
+        }
+    }
 
     res.status(200).json({ success: true, message: 'File deleted successfully' });
 });

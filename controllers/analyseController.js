@@ -161,7 +161,9 @@ exports.createAnalyse = asyncHandler(async (req, res) => {
     // Création de l'analyse
     const nouvelleAnalyse = await Analyse.create({
       userId,
-      tests,
+      // Liste dedoublonnee (celle qui a servi au prix) : un test envoye deux
+      // fois etait facture une fois mais enregistre en double.
+      tests: testsArr,
       typeAnalyse,
       prescripteur,
       identifiant,
@@ -218,9 +220,17 @@ exports.createAnalyse = asyncHandler(async (req, res) => {
 // Obtenir toutes les analyses
 
 exports.getAnalyses = asyncHandler(async (req, res) => {
+    // ?leger=1 : pour les ecrans de liste (Analyses, accueil, compta). Sans
+    // cela chaque ouverture de page telechargeait TOUS les dossiers avec
+    // leurs resultats et les textes d'interpretation de chaque test
+    // (plusieurs dizaines de Mo). Le detail complet d'un dossier reste
+    // fourni par GET /api/analyse/:id.
+    const leger = req.query.leger === '1';
     const analyses = await Analyse.find()
         .populate('userId', 'nom prenom email adresse  smsCount telephone dateNaissance age nip createdAt updatedAt sexe') // Inclure createdAt et updatedAt
-        .populate('tests', 'nom description categories machineA machineB valeurMachineA valeurMachineB interpretationA interpretationB prixAssurance prixPaf prixSococim  prixClinique prixIpm coeficiantB  montantRecus') // Inclure createdAt et updatedAt
+        .populate('tests', leger
+            ? 'nom categories categorie prixAssurance prixPaf prixSococim prixClinique prixIpm coeficiantB montantRecus'
+            : 'nom description categories machineA machineB valeurMachineA valeurMachineB interpretationA interpretationB prixAssurance prixPaf prixSococim  prixClinique prixIpm coeficiantB  montantRecus')
         .populate('partenaireId', 'nom typePartenaire email')
         .populate('cliniquePartenaireId', 'nom typePartenaire telephone email')
         // Noms des parametres dans le detail de prelevement (tooltip de
@@ -238,8 +248,8 @@ exports.getAnalyses = asyncHandler(async (req, res) => {
 
         .populate({
             path: 'resultat', // Modifier ici pour correspondre au champ de votre schéma Analyse qui contient les ID des résultats
-            select: 'valeur exceptions remarque controle qualitatif  interpretationA interpretationB methode dernierResultatAnterieur testId statutInterpretation typePrelevement lieuPrelevement statutMachine datePrelevement updatedBy createdAt updatedAt observations culture gram conclusion remarque',
-            populate: [
+            select: leger ? '_id' : 'valeur exceptions remarque controle qualitatif  interpretationA interpretationB methode dernierResultatAnterieur testId statutInterpretation typePrelevement lieuPrelevement statutMachine datePrelevement updatedBy createdAt updatedAt observations culture gram conclusion remarque',
+            populate: leger ? undefined : [
                 {
                     path: 'testId',
                     select: 'nom categories machineA machineB valeurMachineA valeurMachineB  valeur interpretationA interpretationB conclusions' // Assurez-vous que 'nom' est le champ du schéma Test contenant le nom du test
@@ -266,6 +276,19 @@ exports.getAnalyses = asyncHandler(async (req, res) => {
         data: analyses
     });
 });
+
+// Un patient ou une clinique ne recoit les resultats saisis que si le
+// dossier a ete valide biologiquement (et n'est pas annule). Le masquage
+// n'etait fait qu'a l'ecran : les valeurs partaient quand meme au navigateur.
+const masquerResultatsNonValides = (analyses) =>
+    analyses.map((a) => {
+        const o = a.toObject ? a.toObject() : a;
+        const hist = o.historiques || [];
+        const valide = hist.some((h) => h && h.status === 'Validé');
+        const annule = hist.length > 0 && hist[hist.length - 1]?.status === 'Annulé';
+        if (!valide || annule) o.resultat = [];
+        return o;
+    });
 
 // obtenir les analyse d un patient
 
@@ -325,7 +348,7 @@ exports.getAnalysesPatient = asyncHandler(async (req, res) => {
     res.status(200).json({
         success: true,
         count: analyses.length,
-        data: analyses
+        data: masquerResultatsNonValides(analyses)
     });
 });
 
@@ -395,7 +418,7 @@ exports.getAnalysesClinique = asyncHandler(async (req, res) => {
     res.status(200).json({
         success: true,
         count: analyses.length,
-        data: analyses
+        data: masquerResultatsNonValides(analyses)
     });
 });
 
@@ -404,7 +427,7 @@ exports.getAnalysesClinique = asyncHandler(async (req, res) => {
 exports.getAnalyse = asyncHandler(async (req, res) => {
     const analyse = await Analyse.findById(req.params.id)
         .populate('userId', 'nom prenom email  smsCount adresse dateNaissance age nip telephone createdAt updatedAt sexe ')
-        .populate('tests', 'nom description categories conclusions machineA machineB machineA machineB valeurMachineA valeurMachineB interpretationA interpretationB prixSococime prixAssurance prixPaf prixIpm prixClinique coeficiantB  montantRecus categorie')
+        .populate('tests', 'nom description categories conclusions machineA machineB machineA machineB valeurMachineA valeurMachineB interpretationA interpretationB prixSococim prixAssurance prixPaf prixIpm prixClinique coeficiantB  montantRecus categorie')
         .populate('partenaireId', 'nom typePartenaire email')
         .populate('cliniquePartenaireId', 'nom typePartenaire telephone email')
         // Noms des parametres dans le detail de prelevement (tooltip de
@@ -757,8 +780,9 @@ exports.updateAnalyse = asyncHandler(async (req, res) => {
     analyse.pc2 = Number(pc2);
     analyse.deplacement = Number(deplacement);
     // Convertir la chaîne de caractères en Date, si dateDeRecuperation est fournie
-    if (dateDeRecuperation) {
-        analyse.dateDeRecuperation = new Date(dateDeRecuperation);
+    // Champ vide envoye par le formulaire = date effacee.
+    if (dateDeRecuperation !== undefined) {
+        analyse.dateDeRecuperation = dateDeRecuperation ? new Date(dateDeRecuperation) : null;
     }
 
     // Calcul du reliquat (avanceCalcule prend en compte les paiements
@@ -886,6 +910,15 @@ exports.deleteAnalyse = asyncHandler(async (req, res) => {
 
     // Supprimer l'étiquette associée si elle existe
     await EtiquettePartenaire.deleteMany({ analyseId: analyse._id });
+
+    // Supprimer aussi ce qui n'existe que par ce dossier : sans cela, les
+    // resultats d'un dossier supprime restaient en base et ressortaient
+    // comme « anteriorite » dans les dossiers suivants du patient.
+    await Promise.all([
+        require('../models/resultatModel').deleteMany({ analyseId: analyse._id }),
+        Historique.deleteMany({ _id: { $in: analyse.historiques || [] } }),
+        require('../models/fileResultatModel').deleteMany({ analyseId: analyse._id }),
+    ]);
 
     res.status(200).json({
         success: true,

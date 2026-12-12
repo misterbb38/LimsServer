@@ -14,6 +14,9 @@ const upload = require('../middleware/uploadMiddleware');
 
 const router = express.Router();
 
+// Reserve au personnel du laboratoire (patients et partenaires exclus).
+router.use(require('../middleware/authMiddleware').protect, require('../middleware/authMiddleware').staffOnly);
+
 // Route pour créer un nouveau résultat et obtenir tous les résultats
 router.route('/')
     .post(protect, createResultat) // Créer un nouveau résultat

@@ -5,6 +5,8 @@ const User = require('../models/userModel'); // Ajustez le chemin selon votre st
 const Notification = require('../models/notificationModel.js')
 const cloudinary = require('../config/cloudinaryConfig');
 const { getNextNip } = require('../middleware/idGenerator');
+const { STAFF } = require('../middleware/authMiddleware');
+const Analyse = require('../models/analyseModel');
 const { accorderAge } = require('../utils/agePatient');
 
 // const Counter = require('../models/Counter');
@@ -32,6 +34,26 @@ const generateToken = (id) => {
 
 exports.signup = asyncHandler(async (req, res) => {
   const { nom, prenom, email, dateNaissance, password, adresse, telephone, userType, partenaireId, age, sexe, forcePhone } = req.body;
+
+  // Qui peut creer quel type de compte :
+  //  - sans connexion : uniquement un compte patient ;
+  //  - personnel connecte : tout sauf superadmin ;
+  //  - superadmin : tout.
+  const typeDemande = String(userType || 'patient').toLowerCase().trim();
+  const typeAppelant = req.user?.userType;
+  const estPersonnel = STAFF.includes(typeAppelant);
+  if (typeDemande !== 'patient' && !estPersonnel) {
+    res.status(403);
+    throw new Error('Seul le personnel connecté peut créer ce type de compte.');
+  }
+  if (typeDemande === 'superadmin' && typeAppelant !== 'superadmin') {
+    res.status(403);
+    throw new Error('Seul un superadmin peut créer un compte superadmin.');
+  }
+  if (typeof password !== 'string' || !password) {
+    res.status(400);
+    throw new Error('Le mot de passe est requis');
+  }
 
   // Numéro déjà enregistré : plusieurs patients PEUVENT partager le même
   // téléphone, mais on demande une confirmation. Si un téléphone est
@@ -73,8 +95,8 @@ exports.signup = asyncHandler(async (req, res) => {
     age: naissance.age ?? age,
     sexe,
     nip,
-    userType,
-    partenaireId,
+    userType: typeDemande,
+    partenaireId: estPersonnel ? partenaireId : undefined,
   });
 
   if (user) {
@@ -100,6 +122,13 @@ exports.signup = asyncHandler(async (req, res) => {
 // // Connexion d'un utilisateur
 exports.login = asyncHandler(async (req, res) => {
   const { password, nip } = req.body;
+
+  // Des chaines uniquement : un objet ({"$gt": ""}) servirait d'operateur
+  // de requete, et un mot de passe absent faisait planter la comparaison.
+  if (typeof nip !== 'string' || typeof password !== 'string' || !nip || !password) {
+    res.status(401);
+    throw new Error('Email ou mot de passe invalide');
+  }
 
   // Trouver l'utilisateur par email
   const user = await User.findOne({ nip });
@@ -175,6 +204,18 @@ exports.updateProfile = asyncHandler(async (req, res) => {
   // Si aucun utilisateur n'est trouvé, retourner une erreur
   if (!user) {
     return res.status(404).json({ message: 'Utilisateur non trouvé.' });
+  }
+
+  // Seul un superadmin modifie un compte superadmin ou en cree un par
+  // changement de type. L'identifiant technique n'est jamais modifiable.
+  delete updateData._id;
+  const appelantSuperadmin = req.user?.userType === 'superadmin';
+  const typeVise = updateData.userType ? String(updateData.userType).toLowerCase().trim() : null;
+  if (!appelantSuperadmin && (user.userType === 'superadmin' || typeVise === 'superadmin')) {
+    return res.status(403).json({
+      success: false,
+      message: 'Seul un superadmin peut modifier un compte superadmin.',
+    });
   }
 
   // Age et date de naissance toujours accordes : corriger l'age seul met
@@ -308,7 +349,8 @@ exports.updateProfileUser = asyncHandler(async (req, res) => {
     user.adresse = req.body.adresse || user.adresse;
     user.site = req.body.site || user.site;
     user.telephone = req.body.telephone || user.telephone;
-    user.userType = req.body.userType || user.userType;
+    // Le type de compte ne se change pas depuis son propre profil (un
+    // patient pouvait se declarer superadmin).
     user.devise = req.body.devise || user.devise;
     user.couleur = req.body.couleur || user.couleur;
     // Titres / qualifications affichees sous le nom dans le PDF.
@@ -373,6 +415,29 @@ exports.getUserById = asyncHandler(async (req, res) => {
 
 
 exports.deleteUser = asyncHandler(async (req, res) => {
+  const cible = await User.findById(req.params.id).select('userType');
+  if (!cible) {
+    res.status(404);
+    throw new Error(`User non trouvé avec l'ID ${req.params.id}`);
+  }
+  if (String(cible._id) === String(req.user._id)) {
+    res.status(400);
+    throw new Error('Vous ne pouvez pas supprimer votre propre compte.');
+  }
+  if (cible.userType === 'superadmin' && req.user.userType !== 'superadmin') {
+    res.status(403);
+    throw new Error('Seul un superadmin peut supprimer un compte superadmin.');
+  }
+  // Un patient qui a des dossiers ne se supprime pas : ses analyses
+  // resteraient sans patient (listes, factures et comptes rendus casses).
+  const nbDossiers = await Analyse.countDocuments({ userId: cible._id });
+  if (nbDossiers > 0) {
+    res.status(409);
+    throw new Error(
+      `Suppression impossible : ce patient a ${nbDossiers} dossier(s) d'analyse. Supprimez d'abord ses dossiers.`
+    );
+  }
+
   // Recherche et suppression du test par son ID
   const test = await User.findByIdAndDelete(req.params.id);
 

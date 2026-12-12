@@ -91,14 +91,18 @@ exports.envoyerCourbe = asyncHandler(async (req, res) => {
 // Obtenir tous les résultats
 exports.getAllResultats = asyncHandler(async (req, res) => {
     const resultats = await Resultat.find()
-        .populate('analyseId testId patientId');
+        .populate('analyseId', 'identifiant createdAt')
+        .populate('testId')
+        .populate('patientId', 'nom prenom nip sexe dateNaissance age telephone');
     res.status(200).json({ success: true, data: resultats });
 });
 
 // Obtenir un résultat par ID
 exports.getResultatById = asyncHandler(async (req, res) => {
     const resultat = await Resultat.findById(req.params.id)
-        .populate('analyseId testId patientId');
+        .populate('analyseId', 'identifiant createdAt')
+        .populate('testId')
+        .populate('patientId', 'nom prenom nip sexe dateNaissance age telephone');
     if (!resultat) {
         return res.status(404).json({ success: false, message: 'Résultat non trouvé' });
     }

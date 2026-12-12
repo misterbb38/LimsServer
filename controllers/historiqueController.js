@@ -130,7 +130,22 @@ exports.updateHistorique = asyncHandler(async (req, res) => {
     // Transformer une ligne existante en validation revient a valider : memes
     // droits, memes controles, et la ligne prend le nom de celui qui valide
     // (sinon le compte rendu est signe par l'auteur de l'ancienne ligne).
-    const maj = { ...req.body };
+    // Seuls le statut et la description se modifient (pas le dossier lie).
+    const maj = {};
+    if (req.body.status !== undefined) maj.status = req.body.status;
+    if (req.body.description !== undefined) maj.description = req.body.description;
+    // Transformer une validation en autre chose revient a la retirer : meme
+    // droit que pour la supprimer.
+    const rolesOrigine = VALIDATEURS[historique.status];
+    if (
+        maj.status &&
+        maj.status !== historique.status &&
+        rolesOrigine &&
+        !rolesOrigine.includes(req.user?.userType)
+    ) {
+        res.status(403);
+        throw new Error(`Votre profil ne permet pas de modifier l'étape « ${historique.status} ».`);
+    }
     if (maj.status && maj.status !== historique.status && VALIDATEURS[maj.status]) {
         const analyse = await Analyse.findOne({ historiques: historique._id });
         if (analyse) {

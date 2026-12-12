@@ -15,6 +15,9 @@ const {
 
 const router = express.Router();
 
+// Reserve au personnel du laboratoire (patients et partenaires exclus).
+router.use(require('../middleware/authMiddleware').protect, require('../middleware/authMiddleware').staffOnly);
+
 // Route pour créer un nouvel historique et obtenir tous les historiques
 router.route('/')
     .post(protect, createHistorique) // Créer un nouvel historique

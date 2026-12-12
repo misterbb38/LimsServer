@@ -29,11 +29,14 @@ exports.getLogs = asyncHandler(async (req, res) => {
     if (method) filter.method = method;
     if (resource) filter.resource = resource;
     if (q) {
+        // Texte cherche tel quel : « ( » ou « + » ne doivent pas etre lus
+        // comme une expression reguliere (erreur 500).
+        const rx = String(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         filter.$or = [
-            { path: { $regex: q, $options: 'i' } },
-            { description: { $regex: q, $options: 'i' } },
-            { userNom: { $regex: q, $options: 'i' } },
-            { userPrenom: { $regex: q, $options: 'i' } },
+            { path: { $regex: rx, $options: 'i' } },
+            { description: { $regex: rx, $options: 'i' } },
+            { userNom: { $regex: rx, $options: 'i' } },
+            { userPrenom: { $regex: rx, $options: 'i' } },
         ];
     }
 
@@ -43,7 +46,7 @@ exports.getLogs = asyncHandler(async (req, res) => {
 
     const [items, total] = await Promise.all([
         Log.find(filter)
-            .sort({ createdAt: -1 })
+            .sort({ createdAt: -1, _id: -1 })
             .skip(skip)
             .limit(limitNum),
         Log.countDocuments(filter),
@@ -63,6 +66,10 @@ exports.getLogs = asyncHandler(async (req, res) => {
 // Supprime les logs plus vieux que N jours (defaut 90). Reserve admin.
 exports.purgeLogs = asyncHandler(async (req, res) => {
     const days = parseInt(req.query.olderThanDays || '90', 10);
+    if (!Number.isFinite(days) || days < 1) {
+        res.status(400);
+        throw new Error('olderThanDays doit être un nombre de jours supérieur ou égal à 1');
+    }
     const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     const r = await Log.deleteMany({ createdAt: { $lt: cutoff } });
     res.json({ success: true, deletedCount: r.deletedCount });

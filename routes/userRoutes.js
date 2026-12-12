@@ -12,25 +12,25 @@ const {
     updateProfileUser,
     getPatientStatistics,
     getUserById } = require('../controllers/userController');
-const { protect } = require('../middleware/authMiddleware'); // Supposons que vous avez un middleware pour vérifier si l'utilisateur est admin
+const { protect, staffOnly, optionalAuth } = require('../middleware/authMiddleware'); // Supposons que vous avez un middleware pour vérifier si l'utilisateur est admin
 
 
 
 const router = express.Router();
 
-router.post('/signup', signup);
+router.post('/signup', optionalAuth, signup);
 router.post('/login', login);
 // Ajoutez cette route dans votre fichier de routeurs, par exemple `userRoutes.js`
-router.get('/patient-stats/:year?', protect, getPatientStatistics);
+router.get('/patient-stats/:year?', protect, staffOnly, getPatientStatistics);
 router.put('/profile', protect, upload.single('logo'), updateProfileUser);
 router.get('/profile', protect, getProfile);
-router.get('/simpleusers', protect, getSimpleUsers);
-router.get('/partenaireclinique', protect, getSimplePartenaireClinique);
-router.get('/personnel', protect, getNonPatientUsers);
+router.get('/simpleusers', protect, staffOnly, getSimpleUsers);
+router.get('/partenaireclinique', protect, staffOnly, getSimplePartenaireClinique);
+router.get('/personnel', protect, staffOnly, getNonPatientUsers);
 router.route('/:id').
-    get(protect, getUserById)
-    .put(protect, updateProfile)
-    .delete(protect, deleteUser);
+    get(protect, staffOnly, getUserById)
+    .put(protect, staffOnly, updateProfile)
+    .delete(protect, staffOnly, deleteUser);
 
 
 module.exports = router

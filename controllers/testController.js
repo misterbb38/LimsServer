@@ -1,4 +1,5 @@
 const Test = require('../models/testModel');
+const Analyse = require('../models/analyseModel');
 // Middleware asyncHandler pour gérer les fonctions asynchrones et les erreurs
 const asyncHandler = require('../middleware/async');
 const multer = require('multer');
@@ -44,7 +45,7 @@ const readExcelFile = require('read-excel-file/node');
 // });
 
 exports.getTests = asyncHandler(async (req, res) => {
-    const page = parseInt(req.query.page, 10) || 1;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = 25;
     const skip = (page - 1) * limit;
     const { search } = req.query;  // Récupération du paramètre de recherche depuis la requête
@@ -57,7 +58,9 @@ exports.getTests = asyncHandler(async (req, res) => {
 
     // Récupération des tests avec pagination, filtre de recherche et tri
     const tests = await Test.find(query)
-                            .sort({ nom: 1 })  // Tri par nom dans l'ordre alphabétique
+                            // _id departage les noms identiques : sans lui, un test
+                            // pouvait apparaitre sur deux pages ou sur aucune.
+                            .sort({ nom: 1, _id: 1 })
                             .skip(skip)
                             .limit(limit);
 
@@ -77,8 +80,10 @@ exports.getTests = asyncHandler(async (req, res) => {
 
 
 exports.getTestsAnalyse = asyncHandler(async (req, res) => {
-    const page = parseInt(req.query.page, 10) || 1;
-    const limit = 500;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    // Les formulaires d'analyse ne lisent que la premiere page : elle doit
+    // contenir tout le catalogue (plafond de 500 auparavant).
+    const limit = 5000;
     const skip = (page - 1) * limit;
     const { search } = req.query;  // Récupération du paramètre de recherche depuis la requête
 
@@ -88,13 +93,8 @@ exports.getTestsAnalyse = asyncHandler(async (req, res) => {
         query.nom = { $regex: new RegExp(String(search).replace(/[.*+?^$(){}|[\]\\]/g, '\\$&'), 'i') };  // Recherche insensible à la casse sur le champ 'nom'
     }
 
-    // Récupération des tests avec pagination et filtre de recherche
-    const tests = await Test.find(query).skip(skip).limit(limit);
-
-    // Récupération du nombre total de tests correspondant au filtre pour le calcul des pages
+    const tests = await Test.find(query).sort({ _id: 1 }).skip(skip).limit(limit);
     const count = await Test.countDocuments(query);
-
-    // Réponse avec la liste des tests paginée et filtrée
     res.status(200).json({
         success: true,
         count: tests.length,
@@ -187,6 +187,16 @@ exports.createTest = asyncHandler(async (req, res) => {
  * @access  Private/Admin
  */
 exports.deleteTest = asyncHandler(async (req, res) => {
+    // Un parametre deja prescrit ne se supprime pas : les dossiers et les
+    // resultats qui le portent perdraient son nom et ses valeurs de reference.
+    const nbDossiers = await Analyse.countDocuments({ tests: req.params.id });
+    if (nbDossiers > 0) {
+        res.status(409);
+        throw new Error(
+            `Suppression impossible : ce paramètre figure dans ${nbDossiers} dossier(s) d'analyse.`
+        );
+    }
+
     // Recherche et suppression du test par son ID
     const test = await Test.findByIdAndDelete(req.params.id);
 

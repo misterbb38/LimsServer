@@ -9,14 +9,14 @@ const {
     
 } = require('../controllers/partenaireController');
 
-const { protect } = require('../middleware/authMiddleware');
+const { protect, staffOnly } = require('../middleware/authMiddleware');
 const multer = require('multer');
 const upload = multer({ dest: 'uploads/' });
 
 const router = express.Router();
 
 // Toutes les routes partenaires demandent une connexion.
-router.use(protect);
+router.use(protect, staffOnly);
 
 router.post('/import', upload.single('file'), importPartenairesFromExcel);
 

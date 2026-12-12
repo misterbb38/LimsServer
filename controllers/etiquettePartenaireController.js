@@ -321,7 +321,12 @@ exports.getEtiquettesStats = asyncHandler(async (req, res) => {
 // });
 
 exports.getEtiquettesByPartenaire = asyncHandler(async (req, res) => {
-    const { mois, annee, dateDebut, dateFin } = req.query;
+    const { mois, dateDebut, dateFin } = req.query;
+    // Un mois choisi sans annee ni intervalle additionnait ce mois sur toutes
+    // les annees : on retient alors l'annee en cours.
+    const annee =
+        req.query.annee ||
+        (mois && !dateDebut && !dateFin ? String(new Date().getFullYear()) : '');
 
     let matchQuery = {};
 

@@ -17,6 +17,9 @@ const upload = multer({ dest: 'uploads/' });
 
 const router = express.Router();
 
+// Reserve au personnel du laboratoire (patients et partenaires exclus).
+router.use(require('../middleware/authMiddleware').protect, require('../middleware/authMiddleware').staffOnly);
+
 // Définition des routes pour les tests
 router.route('/analyse').get(getTestsAnalyse)
 router.route('/')

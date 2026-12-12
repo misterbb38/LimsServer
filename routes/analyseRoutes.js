@@ -18,12 +18,19 @@ const {
 
 } = require('../controllers/analyseController');
 
-const { protect } = require('../middleware/authMiddleware');
+const { protect, staffOnly } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
 // Toutes les routes d'analyses demandent une connexion.
 router.use(protect);
+
+// Espaces patient et clinique partenaire : chacun ne lit que ses dossiers.
+router.get('/patient', getAnalysesPatient);
+router.get('/partenaire', getAnalysesClinique);
+
+// Tout le reste est reserve au personnel du laboratoire.
+router.use(staffOnly);
 
 router.get('/:analyseId/tests', getTestIdsByAnalyse);
 // Définir la route pour obtenir l'utilisation des tests par mois
@@ -31,8 +38,6 @@ router.get('/testusageparmois', getTestUsageByMonth);
 router.get('/analyses-per-month', getAnalysesCountByMonth);
 router.get('/analyseparmois', getAnalysesCountByMonth);
 router.get('/toptests', getTopTests);
-router.get('/patient', protect, getAnalysesPatient);
-router.get('/partenaire', protect, getAnalysesClinique);
 
 
 

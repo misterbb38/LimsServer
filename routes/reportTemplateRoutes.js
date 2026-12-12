@@ -1,5 +1,5 @@
 const express = require('express');
-const { protect, authorize } = require('../middleware/authMiddleware');
+const { protect } = require('../middleware/authMiddleware');
 
 const {
   createTemplate,
@@ -13,6 +13,9 @@ const {
 } = require('../controllers/reportTemplateController');
 
 const router = express.Router();
+
+// Reserve au personnel du laboratoire (patients et partenaires exclus).
+router.use(require('../middleware/authMiddleware').protect, require('../middleware/authMiddleware').staffOnly);
 
 /**
  * @route   GET/POST /api/report-templates

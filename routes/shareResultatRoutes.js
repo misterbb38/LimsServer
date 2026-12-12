@@ -3,6 +3,9 @@
 //   POST /send-email -> envoi direct par SMTP avec PDF en piece jointe
 const express = require('express');
 const router = express.Router();
+
+// Reserve au personnel du laboratoire (patients et partenaires exclus).
+router.use(require('../middleware/authMiddleware').protect, require('../middleware/authMiddleware').staffOnly);
 const upload = require('../middleware/fileResultatMulter'); // accepte application/pdf
 const { protect } = require('../middleware/authMiddleware');
 const {

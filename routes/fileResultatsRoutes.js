@@ -11,6 +11,9 @@ const {
 
 const router = express.Router();
 
+// Reserve au personnel du laboratoire (patients et partenaires exclus).
+router.use(require('../middleware/authMiddleware').protect, require('../middleware/authMiddleware').staffOnly);
+
 router.route('/')
     .post(protect, fileResultatMulter.single('file'), uploadFile);
     

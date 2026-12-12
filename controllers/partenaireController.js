@@ -64,6 +64,20 @@ exports.updatePartenaire = asyncHandler(async (req, res) => {
 
 // Supprimer un partenaire
 exports.deletePartenaire = asyncHandler(async (req, res) => {
+    // Un partenaire qui a des dossiers ou des factures ne se supprime pas :
+    // ses etiquettes disparaitraient des factures sans etre soldees.
+    const [nbDossiers, nbEtiquettes] = await Promise.all([
+        require('../models/analyseModel').countDocuments({
+            $or: [{ partenaireId: req.params.id }, { cliniquePartenaireId: req.params.id }],
+        }),
+        require('../models/etiquettePartenaireModel').countDocuments({ partenaireId: req.params.id }),
+    ]);
+    if (nbDossiers > 0 || nbEtiquettes > 0) {
+        res.status(409);
+        throw new Error(
+            `Suppression impossible : ce partenaire est lié à ${nbDossiers} dossier(s) et ${nbEtiquettes} facture(s).`
+        );
+    }
     const partenaire = await Partenaire.findByIdAndDelete(req.params.id);
     if (!partenaire) {
         res.status(404);

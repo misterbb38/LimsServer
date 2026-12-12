@@ -11,11 +11,11 @@ const {
     saveFactureReference
 } = require('../controllers/etiquettePartenaireController');
 
-const { protect } = require('../middleware/authMiddleware');
+const { protect, staffOnly } = require('../middleware/authMiddleware');
 const router = express.Router();
 
 // Toutes les routes d'etiquettes (facturation) demandent une connexion.
-router.use(protect);
+router.use(protect, staffOnly);
 
 // Fichier : routes/etiquettePartenaireRoutes.js
 router.get('/stats', getEtiquettesStats);
