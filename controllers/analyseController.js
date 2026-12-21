@@ -6,6 +6,7 @@ const Test = require('../models/testModel'); // Chemin à ajuster selon votre st
 const Partenaire = require('../models/PartenaireModel'); // Chemin à ajuster selon votre structure
 const EtiquettePartenaire = require('../models/etiquettePartenaireModel'); // Chemin à ajuster selon votre structure
 const { getNextId } = require('../middleware/idGenerator');
+const { attacherAnteriorites } = require('../utils/anteriorites');
 const cloudinary = require('cloudinary').v2;
 
 
@@ -348,7 +349,9 @@ exports.getAnalysesPatient = asyncHandler(async (req, res) => {
     res.status(200).json({
         success: true,
         count: analyses.length,
-        data: masquerResultatsNonValides(analyses)
+        // Anteriorites calculees a la lecture, depuis les seuls dossiers
+        // deja valides (voir utils/anteriorites.js).
+        data: await attacherAnteriorites(masquerResultatsNonValides(analyses), { seulementValides: true })
     });
 });
 
@@ -418,7 +421,9 @@ exports.getAnalysesClinique = asyncHandler(async (req, res) => {
     res.status(200).json({
         success: true,
         count: analyses.length,
-        data: masquerResultatsNonValides(analyses)
+        // Anteriorites calculees a la lecture, depuis les seuls dossiers
+        // deja valides (voir utils/anteriorites.js).
+        data: await attacherAnteriorites(masquerResultatsNonValides(analyses), { seulementValides: true })
     });
 });
 
@@ -472,9 +477,14 @@ exports.getAnalyse = asyncHandler(async (req, res) => {
         throw new Error('Analyse non trouvée');
     }
 
+    // Anteriorites calculees a la lecture (NFS, LDL... compris). Un patient
+    // ou une clinique ne voit que celles des dossiers deja valides.
+    const externe = ['patient', 'partenaire'].includes(req.user && req.user.userType);
+    const [complet] = await attacherAnteriorites([analyse.toObject()], { seulementValides: externe });
+
     res.status(200).json({
         success: true,
-        data: analyse
+        data: complet
     });
 });
 
