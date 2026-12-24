@@ -194,6 +194,14 @@ const AnalyseSchema = new mongoose.Schema({
         },
         datePrelevement: { type: Date },
     },
+    // Date du dossier. Declaree explicitement pour NE PAS etre immutable
+    // (Mongoose rend createdAt immutable quand il le cree lui-meme via
+    // timestamps) : le formulaire permet de dater un ancien resultat a son
+    // vrai jour (voir utils/dateDossier.js). Reste remplie automatiquement
+    // par timestamps si aucune valeur n'est fournie.
+    createdAt: {
+        type: Date,
+    },
 }, { timestamps: true });
 
 // Index pour la page Prelevement (liste par date + filtre statut).

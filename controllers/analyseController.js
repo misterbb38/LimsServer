@@ -7,6 +7,7 @@ const Partenaire = require('../models/PartenaireModel'); // Chemin à ajuster se
 const EtiquettePartenaire = require('../models/etiquettePartenaireModel'); // Chemin à ajuster selon votre structure
 const { getNextId } = require('../middleware/idGenerator');
 const { attacherAnteriorites } = require('../utils/anteriorites');
+const { lireDateDossier, memeJour, jourFr } = require('../utils/dateDossier');
 const cloudinary = require('cloudinary').v2;
 
 
@@ -31,6 +32,15 @@ exports.createAnalyse = asyncHandler(async (req, res) => {
     let paiementsArr = paiements;
     if (typeof paiementsArr === 'string') {
         try { paiementsArr = JSON.parse(paiementsArr); } catch (_) { paiementsArr = []; }
+    }
+
+    // Date du dossier choisie dans le formulaire (ancien resultat saisi
+    // apres coup). Vide = date du jour. Verifiee avant tout envoi de
+    // fichier et avant de consommer un numero de dossier.
+    const dateDossier = lireDateDossier(req.body.dateDossier);
+    if (dateDossier.erreur) {
+        res.status(400);
+        throw new Error(dateDossier.erreur);
     }
     let avanceCalcule = Number(avance) || 0;
     if (Array.isArray(paiementsArr) && paiementsArr.length > 0) {
@@ -185,6 +195,7 @@ exports.createAnalyse = asyncHandler(async (req, res) => {
       ordonnancePdf: ordonnancePdfPath,
       reliquat,
       paiements: Array.isArray(paiementsArr) ? paiementsArr : [],
+      ...(dateDossier.date ? { createdAt: dateDossier.date } : {}),
     });
 
     // Étiquette partenaire (facturation) : assurance/ipm/sococim
@@ -197,6 +208,9 @@ exports.createAnalyse = asyncHandler(async (req, res) => {
         analyseId: nouvelleAnalyse._id,
         partenaireId: partenaireFacture,
         sommeAPayer: prixPartenaire,
+        // Meme date que le dossier : la facture partenaire est groupee par
+        // mois sur le createdAt de l'etiquette.
+        createdAt: nouvelleAnalyse.createdAt,
       });
     }
 
@@ -639,6 +653,13 @@ exports.updateAnalyse = asyncHandler(async (req, res) => {
     if (typeof paiementsArr === 'string') {
         try { paiementsArr = JSON.parse(paiementsArr); } catch (_) { paiementsArr = undefined; }
     }
+
+    // Date du dossier : verifiee avant tout envoi de fichier.
+    const dateDossierRecue = lireDateDossier(req.body.dateDossier);
+    if (dateDossierRecue.erreur) {
+        res.status(400);
+        throw new Error(dateDossierRecue.erreur);
+    }
     let avanceCalcule = Number(avance) || 0;
     if (Array.isArray(paiementsArr) && paiementsArr.length > 0) {
         avanceCalcule = paiementsArr.reduce(
@@ -660,6 +681,18 @@ exports.updateAnalyse = asyncHandler(async (req, res) => {
     let analyse = await Analyse.findById(req.params.id);
     if (!analyse) {
         return res.status(404).json({ success: false, error: 'Analyse non trouvée', message: 'Analyse non trouvée' });
+    }
+
+    // Date du dossier modifiee dans le formulaire : on change le JOUR de
+    // createdAt en gardant l'heure d'origine. Compte rendu, anteriorites,
+    // facture partenaire et compta suivent cette date.
+    let changementDate = null;
+    if (dateDossierRecue.date) {
+        const nouvelleDate = lireDateDossier(req.body.dateDossier, analyse.createdAt).date;
+        if (nouvelleDate && !memeJour(nouvelleDate, analyse.createdAt)) {
+            changementDate = `${jourFr(analyse.createdAt)} → ${jourFr(nouvelleDate)}`;
+            analyse.createdAt = nouvelleDate;
+        }
     }
 
     // Ancienne analyse sans detail de paiements : si le formulaire n'envoie
@@ -874,7 +907,9 @@ exports.updateAnalyse = asyncHandler(async (req, res) => {
     const historique = await Historique.create({
         analyseId: analyse._id,
         status: "Modification",
-        description: "Les informations de l'analyse ont été modifiées.",
+        description: changementDate
+            ? `Les informations de l'analyse ont été modifiées. Date du dossier : ${changementDate}.`
+            : "Les informations de l'analyse ont été modifiées.",
         updatedBy: userOwn,
     });
 
