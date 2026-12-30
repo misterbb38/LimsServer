@@ -52,6 +52,7 @@ const shareResultatRoutes = require('./routes/shareResultatRoutes');
 const logRoutes = require('./routes/logRoutes');
 const demandePayementRoutes = require('./routes/demandePayementRoutes');
 const prelevementRoutes = require('./routes/prelevementRoutes');
+const gardeRoutes = require('./routes/gardeRoutes');
 
 
 
@@ -78,6 +79,7 @@ app.use('/api/share-resultat', shareResultatRoutes); // Upload PDF pour partage 
 app.use('/api/log', logRoutes); // Journal d'audit des actions utilisateurs
 app.use('/api/demande-payement', demandePayementRoutes); // Demandes de paiement partenaires
 app.use('/api/prelevement', prelevementRoutes); // Statuts de prelevement (salle de prelevement)
+app.use('/api/garde', gardeRoutes); // Mode garde (tarif de garde)
 // 3. AJOUTEZ cette route de test (optionnel, pour vérifier que ça marche)
 app.get('/api/test-pdf', (req, res) => {
   res.json({

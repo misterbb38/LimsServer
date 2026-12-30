@@ -58,6 +58,7 @@ const TRACKED_FIELDS = {
         pc1: 'PC1 (CFA)',
         pc2: 'PC2 (CFA)',
         deplacement: 'Déplacement (CFA)',
+        gardeValeurB: 'Valeur du B de garde (F)',
         dateDeRecuperation: 'Date de récupération',
         typeAnalyse: 'Type d\'analyse',
         partenaireId: 'Assurance/IPM',

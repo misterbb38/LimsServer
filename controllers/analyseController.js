@@ -8,6 +8,7 @@ const EtiquettePartenaire = require('../models/etiquettePartenaireModel'); // Ch
 const { getNextId } = require('../middleware/idGenerator');
 const { attacherAnteriorites } = require('../utils/anteriorites');
 const { lireDateDossier, memeJour, jourFr } = require('../utils/dateDossier');
+const { regleGarde, gardeEnCours, lireBooleen, prixDuTest } = require('../utils/garde');
 const cloudinary = require('cloudinary').v2;
 
 
@@ -104,19 +105,21 @@ exports.createAnalyse = asyncHandler(async (req, res) => {
       if (clinique?.typePartenaire === 'clinique') typePartenaire = 'clinique';
     }
 
+    // Tarif de garde : un dossier cree pendant une garde est un dossier de
+    // garde, sauf si le formulaire dit explicitement le contraire (case
+    // decochee, par exemple pour un ancien dossier saisi apres coup). La
+    // valeur du B de garde ne s'applique que si une regle existe pour le
+    // tarif du dossier (voir utils/garde.js).
+    const gardeDemandee = lireBooleen(req.body.garde);
+    const dossierDeGarde = gardeDemandee !== undefined
+      ? gardeDemandee
+      : Boolean(await gardeEnCours());
+    const regleDeGarde = dossierDeGarde ? regleGarde(typePartenaire) : null;
+    const valeurBGarde = regleDeGarde ? regleDeGarde.valeurB : null;
+
     // Calcul du prix total en fonction du type de partenaire
     testsDetails.forEach(test => {
-      if (typePartenaire === 'assurance') {
-        prixTotal += test.coeficiantB * test.prixAssurance;
-      } else if (typePartenaire === 'ipm') {
-        prixTotal += test.coeficiantB * test.prixIpm;
-      } else if (typePartenaire === 'sococim') {
-        prixTotal += test.coeficiantB * test.prixSococim;
-      } else if (typePartenaire === 'clinique') {
-        prixTotal += test.prixClinique;
-      } else {
-        prixTotal += test.coeficiantB * test.prixPaf;
-      }
+      prixTotal += prixDuTest(test, typePartenaire, valeurBGarde);
     });
 
     // Ajouter pc1, pc2 et deplacement au prix total
@@ -195,6 +198,8 @@ exports.createAnalyse = asyncHandler(async (req, res) => {
       ordonnancePdf: ordonnancePdfPath,
       reliquat,
       paiements: Array.isArray(paiementsArr) ? paiementsArr : [],
+      garde: dossierDeGarde,
+      ...(regleDeGarde ? { gardeTarif: regleDeGarde.tarif, gardeValeurB: valeurBGarde } : {}),
       ...(dateDossier.date ? { createdAt: dateDossier.date } : {}),
     });
 
@@ -218,7 +223,9 @@ exports.createAnalyse = asyncHandler(async (req, res) => {
     const historique = await Historique.create({
       analyseId: nouvelleAnalyse._id,
       status: "Création",
-      description: "Création du processus",
+      description: regleDeGarde
+        ? `Création du processus. Tarif de garde : B à ${valeurBGarde} F.`
+        : "Création du processus",
       updatedBy: userOwn, // Supposant que l'utilisateur créant l'analyse est celui qui met à jour l'historique
     });
 
@@ -763,18 +770,30 @@ exports.updateAnalyse = asyncHandler(async (req, res) => {
         ? Array.from(new Set(tests.map(String)))
         : tests;
     const testsDetails = testsArr ? await Test.find({ '_id': { $in: testsArr } }) : analyse.tests;
+
+    // Tarif de garde : le dossier garde son statut (un dossier de garde
+    // modifie le lendemain reste au tarif de garde, un dossier ordinaire
+    // modifie pendant une garde n'y passe pas), sauf si le formulaire coche
+    // ou decoche explicitement la case. La valeur du B deja appliquee au
+    // dossier est conservee tant que son tarif ne change pas.
+    const etaitDeGarde = Boolean(analyse.garde);
+    const gardeDemandee = lireBooleen(req.body.garde);
+    if (gardeDemandee !== undefined) analyse.garde = gardeDemandee;
+    const regleDeGarde = analyse.garde ? regleGarde(typePartenaire) : null;
+    const valeurBGarde = regleDeGarde
+        ? ((analyse.gardeTarif === regleDeGarde.tarif && analyse.gardeValeurB) || regleDeGarde.valeurB)
+        : null;
+    analyse.gardeTarif = regleDeGarde ? regleDeGarde.tarif : undefined;
+    analyse.gardeValeurB = valeurBGarde || undefined;
+    let changementGarde = null;
+    if (Boolean(analyse.garde) !== etaitDeGarde) {
+        changementGarde = analyse.garde
+            ? (valeurBGarde ? `Tarif de garde appliqué (B à ${valeurBGarde} F).` : 'Dossier marqué « garde ».')
+            : 'Tarif de garde retiré.';
+    }
+
     testsDetails.forEach(test => {
-        if (typePartenaire === 'assurance') {
-            prixTotal += test.coeficiantB * test.prixAssurance;
-        } else if (typePartenaire === 'ipm') {
-            prixTotal += test.coeficiantB * test.prixIpm;
-        } else if (typePartenaire === 'sococim') {
-            prixTotal += test.coeficiantB * test.prixSococim;
-        } else if (typePartenaire === 'clinique') {
-            prixTotal += test.prixClinique;
-        } else {
-            prixTotal += test.coeficiantB * test.prixPaf;
-        }
+        prixTotal += prixDuTest(test, typePartenaire, valeurBGarde);
     });
 
     // Ajouter pc1, pc2 et deplacement au prix total
@@ -907,9 +926,11 @@ exports.updateAnalyse = asyncHandler(async (req, res) => {
     const historique = await Historique.create({
         analyseId: analyse._id,
         status: "Modification",
-        description: changementDate
-            ? `Les informations de l'analyse ont été modifiées. Date du dossier : ${changementDate}.`
-            : "Les informations de l'analyse ont été modifiées.",
+        description: [
+            "Les informations de l'analyse ont été modifiées.",
+            changementDate ? `Date du dossier : ${changementDate}.` : '',
+            changementGarde || '',
+        ].filter(Boolean).join(' '),
         updatedBy: userOwn,
     });
 

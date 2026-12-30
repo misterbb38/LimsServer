@@ -194,6 +194,21 @@ const AnalyseSchema = new mongoose.Schema({
         },
         datePrelevement: { type: Date },
     },
+    // Dossier de garde (cree pendant une garde, ou coche a la main dans le
+    // formulaire). `gardeValeurB` est la valeur du B de garde appliquee au
+    // prix, `gardeTarif` le tarif auquel elle s'applique ('paf'...) ; les deux
+    // sont vides si aucune regle de garde ne concerne le tarif du dossier
+    // (voir utils/garde.js).
+    garde: {
+        type: Boolean,
+        default: false,
+    },
+    gardeTarif: {
+        type: String,
+    },
+    gardeValeurB: {
+        type: Number,
+    },
     // Date du dossier. Declaree explicitement pour NE PAS etre immutable
     // (Mongoose rend createdAt immutable quand il le cree lui-meme via
     // timestamps) : le formulaire permet de dater un ancien resultat a son
